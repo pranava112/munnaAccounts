@@ -167,6 +167,7 @@ class TaxApiServiceTest {
     private TaxInvoiceLine line() {
         TaxInvoiceLine line = new TaxInvoiceLine();
         line.setDescription("Item");
+        line.setHsnSacCode("1001");
         line.setQuantity(BigDecimal.ONE);
         line.setRate(new BigDecimal("100"));
         line.setGstRate(new BigDecimal("18"));

@@ -1,9 +1,18 @@
+
 package com.vpm.Accounts.Service;
 
+
+
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.Month;
+import java.time.format.TextStyle;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
@@ -12,6 +21,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.vpm.Accounts.DTO.BalanceSheetDTO;
+import com.vpm.Accounts.DTO.MonthlySalesPurchaseDTO;
 import com.vpm.Accounts.DTO.ProfitLossDTO;
 import com.vpm.Accounts.DTO.TradingAccountDTO;
 import com.vpm.Accounts.Entity.Account;
@@ -101,8 +111,12 @@ public class ReportService {
                     }
                 }
             }
-            if (p.getOpeningStockDate() != null
-                    && p.getOpeningStockDate().isAfter(date)) {
+            LocalDate openingDate = p.getOpeningStockDate();
+            if (openingDate == null && p.getTenantId() != null && p.getId() != null) {
+                openingDate = journalRepo.findByVoucherNumber("OB-STOCK-" + p.getTenantId() + "-" + p.getId())
+                        .map(JournalEntry::getEntryDate).orElse(null);
+            }
+            if (openingDate != null && openingDate.isAfter(date)) {
                 BigDecimal openingQuantity = p.getOpeningStockQuantity() == null
                         ? BigDecimal.ZERO
                         : p.getOpeningStockQuantity();
@@ -176,6 +190,30 @@ public class ReportService {
             return "";
         }
         return account.getAccountGroup().trim().toUpperCase();
+    }
+
+    private String normalizedAccountLabel(String label) {
+        return label == null ? "" : label.replaceAll("[^A-Za-z]", "").toUpperCase(Locale.ROOT);
+    }
+
+    private boolean isSalesReturnAccount(Account account) {
+        return "SALESRETURNS".equals(normalizedAccountLabel(account == null ? null : account.getAccountGroup()))
+                || "SALESRETURNS".equals(normalizedAccountLabel(account == null ? null : account.getName()));
+    }
+
+    private boolean isPurchaseReturnAccount(Account account) {
+        return "PURCHASERETURNS".equals(normalizedAccountLabel(account == null ? null : account.getAccountGroup()))
+                || "PURCHASERETURNS".equals(normalizedAccountLabel(account == null ? null : account.getName()));
+    }
+
+    private boolean isSalesReturnEntry(JournalEntry entry) {
+        return entry != null && entry.getDescription() != null
+                && entry.getDescription().trim().toLowerCase(Locale.ROOT).startsWith("sales return -");
+    }
+
+    private boolean isPurchaseReturnEntry(JournalEntry entry) {
+        return entry != null && entry.getDescription() != null
+                && entry.getDescription().trim().toLowerCase(Locale.ROOT).startsWith("purchase return -");
     }
 
     private boolean isSalesAccount(Account account) {
@@ -315,28 +353,45 @@ public class ReportService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private BigDecimal closingStockValue(FinancialYear year) {
-        BigDecimal total = openingStockValueBeforeYear(year)
-                .add(stockIntroducedDuringYear(year));
+//     private BigDecimal closingStockValue(FinancialYear year) {
+//         BigDecimal total = openingStockValueBeforeYear(year)
+//                 .add(stockIntroducedDuringYear(year));
 
-        for (Product product : productRepo.findAll()) {
-            if (product == null || product.getOpeningStockDate() == null) {
-                continue;
-            }
-            if (product.getOpeningStockDate().isAfter(year.getEndDate())) {
-                continue;
-            }
+//         for (Product product : productRepo.findAll()) {
+//             if (product == null || product.getOpeningStockDate() == null) {
+//                 continue;
+//             }
+//             if (product.getOpeningStockDate().isAfter(year.getEndDate())) {
+//                 continue;
+//             }
 
-            BigDecimal quantity = product.getCurrentStockQuantity() == null
-                    ? BigDecimal.ZERO
-                    : product.getCurrentStockQuantity();
-            BigDecimal price = product.getPurchasePrice() == null
-                    ? BigDecimal.ZERO
-                    : product.getPurchasePrice();
-            total = total.add(quantity.multiply(price));
-        }
-        return total;
+//             BigDecimal quantity = product.getCurrentStockQuantity() == null
+//                     ? BigDecimal.ZERO
+//                     : product.getCurrentStockQuantity();
+//             BigDecimal price = product.getPurchasePrice() == null
+//                     ? BigDecimal.ZERO
+//                     : product.getPurchasePrice();
+//             total = total.add(quantity.multiply(price));
+//         }
+//         return total;
+//     }
+
+
+
+private BigDecimal closingStockValue(FinancialYear year) {
+
+    if (year == null || year.getEndDate() == null) {
+        return BigDecimal.ZERO;
     }
+
+    Map<String, BigDecimal> stockDetails = new LinkedHashMap<>();
+
+    return calculateStockValueAsOf(
+            year.getEndDate(),
+            stockDetails
+    );
+}
+
 
     // =========================================================
     // TRADING ACCOUNT
@@ -353,7 +408,9 @@ public class ReportService {
         purchaseRepo.findAll();
 
         BigDecimal purchases = BigDecimal.ZERO;
+        BigDecimal purchaseReturns = BigDecimal.ZERO;
         BigDecimal sales = BigDecimal.ZERO;
+        BigDecimal salesReturns = BigDecimal.ZERO;
         BigDecimal openingStock = BigDecimal.ZERO;
         BigDecimal stockIntroduced = BigDecimal.ZERO;
 
@@ -385,6 +442,16 @@ public class ReportService {
                     continue;
                 }
 
+                if (isPurchaseReturnAccount(acc)
+                        || isPurchaseAccount(acc) && isPurchaseReturnEntry(entry)) {
+                    purchaseReturns = purchaseReturns.add(credit).subtract(debit);
+                    continue;
+                }
+                if (isSalesReturnAccount(acc)
+                        || isSalesAccount(acc) && isSalesReturnEntry(entry)) {
+                    salesReturns = salesReturns.add(debit).subtract(credit);
+                    continue;
+                }
                 if (isPurchaseAccount(acc)) {
                     purchases = purchases.add(debit).subtract(credit);
                     continue;
@@ -415,30 +482,58 @@ public class ReportService {
             }
         }
 
-        Map<String, BigDecimal> stockDetails = new LinkedHashMap<>();
-        openingStock = openingStockValueBeforeYear(year);
-        stockIntroduced = stockIntroducedDuringYear(year);
-        BigDecimal closingStock = closingStockValue(year);
-        BigDecimal grossProfit = sales
-                .add(closingStock)
-                .add(totalDirectIncome)
-                .subtract(purchases)
-                .subtract(openingStock)
-                .subtract(stockIntroduced)
-                .subtract(totalDirectExpense);
+        // Map<String, BigDecimal> stockDetails = new LinkedHashMap<>();
+        // openingStock = openingStockValueBeforeYear(year);
+        // stockIntroduced = stockIntroducedDuringYear(year);
+        // BigDecimal closingStock = closingStockValue(year);
+        // BigDecimal grossProfit = sales
+        //         .add(closingStock)
+        //         .add(totalDirectIncome)
+        //         .subtract(purchases)
+        //         .subtract(openingStock)
+        //         .subtract(stockIntroduced)
+        //         .subtract(totalDirectExpense);
+
+        
+Map<String, BigDecimal> stockDetails = new LinkedHashMap<>();
+
+openingStock = openingStockValueBeforeYear(year);
+stockIntroduced = stockIntroducedDuringYear(year);
+
+// Use the same closing-stock calculation as the Balance Sheet.
+BigDecimal closingStock = calculateStockValueAsOf(
+        year.getEndDate(),
+        stockDetails
+);
+
+BigDecimal netPurchases = purchases.subtract(purchaseReturns).setScale(2, RoundingMode.HALF_UP);
+BigDecimal netSales = sales.subtract(salesReturns).setScale(2, RoundingMode.HALF_UP);
+BigDecimal grossProfit = netSales
+        .add(closingStock)
+        .add(totalDirectIncome)
+        .subtract(netPurchases)
+        .subtract(openingStock)
+        .subtract(stockIntroduced)
+        .subtract(totalDirectExpense)
+        .setScale(2, RoundingMode.HALF_UP);
+
 
         TradingAccountDTO dto = new TradingAccountDTO();
         dto.setPurchases(purchases);
+        dto.setPurchaseReturns(purchaseReturns);
+        dto.setNetPurchases(netPurchases);
         dto.setSales(sales);
-        dto.setOpeningStock(openingStock);
-        dto.setStockIntroduced(stockIntroduced);
-        dto.setClosingStock(closingStock);
+        dto.setSalesReturns(salesReturns);
+        dto.setNetSales(netSales);
+        dto.setOpeningStock(openingStock);//
+        dto.setStockIntroduced(stockIntroduced);//
+        dto.setClosingStock(closingStock);//
         dto.setDirectIncome(directIncome);
         dto.setDirectExpenses(directExpense);
         dto.setDirectTotalIncome(totalDirectIncome);
         dto.setDirectTotalExpense(totalDirectExpense);
-        dto.setGrossProfit(grossProfit);
-        dto.setStockDetails(stockDetails);
+        dto.setGrossProfit(grossProfit);//
+        dto.setStockDetails(stockDetails);//
         return dto;
     }
 
@@ -1009,5 +1104,136 @@ public class ReportService {
         return CompletableFuture.completedFuture(
                 getBalanceSheet(financialYearId));
     }
-}
+    
 
+
+    public List<MonthlySalesPurchaseDTO> getMonthlySalesPurchase(
+        Long financialYearId) {
+
+    FinancialYear year = resolveFinancialYear(financialYearId);
+
+    Map<Integer, BigDecimal> monthlyPurchases = new LinkedHashMap<>();
+    Map<Integer, BigDecimal> monthlySales = new LinkedHashMap<>();
+
+    // ---------------------------------------------------------
+    // Initialize all 12 months
+    // ---------------------------------------------------------
+
+    for (int month = 1; month <= 12; month++) {
+
+        monthlyPurchases.put(
+                month,
+                BigDecimal.ZERO
+        );
+
+        monthlySales.put(
+                month,
+                BigDecimal.ZERO
+        );
+    }
+
+    // ---------------------------------------------------------
+    // Read journal entries for financial year
+    // ---------------------------------------------------------
+
+    for (JournalEntry entry : entriesForYear(year)) {
+
+        if (entry == null || entry.getEntryDate() == null) {
+            continue;
+        }
+
+        long monthsFromStart = ChronoUnit.MONTHS.between(
+                year.getStartDate().withDayOfMonth(1),
+                entry.getEntryDate().withDayOfMonth(1));
+        if (monthsFromStart < 0 || monthsFromStart >= 12) {
+            continue;
+        }
+        int monthNumber = (int) monthsFromStart + 1;
+
+        if (entry.getLines() == null) {
+            continue;
+        }
+
+        for (JournalEntryLine line : entry.getLines()) {
+
+            if (line == null || line.getAccount() == null) {
+                continue;
+            }
+
+            Account account = line.getAccount();
+
+            BigDecimal debit =
+                    line.getDebit() == null
+                            ? BigDecimal.ZERO
+                            : line.getDebit();
+
+            BigDecimal credit =
+                    line.getCredit() == null
+                            ? BigDecimal.ZERO
+                            : line.getCredit();
+
+            // -------------------------------------------------
+            // PURCHASE
+            // -------------------------------------------------
+
+            if (isPurchaseAccount(account)) {
+
+                BigDecimal amount =
+                        debit.subtract(credit);
+
+                monthlyPurchases.put(
+                        monthNumber,
+                        monthlyPurchases
+                                .get(monthNumber)
+                                .add(amount)
+                );
+
+                continue;
+            }
+
+            // -------------------------------------------------
+            // SALES
+            // -------------------------------------------------
+
+            if (isSalesAccount(account)) {
+
+                BigDecimal amount =
+                        credit.subtract(debit);
+
+                monthlySales.put(
+                        monthNumber,
+                        monthlySales
+                                .get(monthNumber)
+                                .add(amount)
+                );
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // Create response
+    // ---------------------------------------------------------
+
+    List<MonthlySalesPurchaseDTO> result =
+            new ArrayList<>();
+
+    for (int month = 1; month <= 12; month++) {
+
+        String monthName = year.getStartDate()
+                .plusMonths(month - 1L)
+                .getMonth()
+                .getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
+
+        result.add(
+                new MonthlySalesPurchaseDTO(
+                        monthName,
+                        month,
+                        monthlyPurchases.get(month),
+                        monthlySales.get(month)
+                )
+        );
+    }
+
+    return result;
+}
+}

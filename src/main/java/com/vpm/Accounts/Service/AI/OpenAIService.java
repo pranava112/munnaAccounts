@@ -412,6 +412,7 @@
 package com.vpm.Accounts.Service.AI;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.List;
 
@@ -528,14 +529,21 @@ public class OpenAIService {
                 after a user reviews and confirms the draft.
                 Use the document to extract its date, supplier/customer name,
                 grand total, and every item. Quantities must be exact; do not
+                omit any product when the document contains multiple item lines.
+                Set description to the invoice narration or transaction wording
+                as written on the document; do not replace it with a generic
+                "Purchase Entry" or "Sales Entry" label.
                 round fractional quantities. Copy the exact per-unit price
-                shown; do not remove or add tax or discount. GST/cess rates and HSN/SAC must be
-                null/empty if they are not explicitly shown.
-                Match products only to the supplied product list, using the
-                exact product id. A purchase line without a match may have a
-                null productId; the application can create that product with
-                zero selling price. For sales, only match existing active
-                products; never invent stock or product IDs. Use transaction
+                shown; do not remove or add tax or discount. Match products
+                only to the supplied product list, using its exact product id.
+                When a matched product has catalogue GST/cess/HSN values and
+                the invoice does not state those details, copy the catalogue
+                values into the draft. When the invoice explicitly states tax
+                details, preserve those values for validation. Never invent
+                tax details for an unmatched product. A purchase line without
+                a match may have a null productId; the application can create
+                that product with zero selling price. For sales, only match
+                existing active products; never invent stock or product IDs. Use transaction
                 type PURCHASE for supplier bills and SALES for customer invoices.
                 Do not treat a payment status as a cash receipt/payment; this
                 flow records the source invoice, and settlement is separate.
@@ -591,6 +599,9 @@ public class OpenAIService {
                             "type": ["string", "null"]
                           },
                           "counterpartyName": {
+                            "type": "string"
+                          },
+                          "description": {
                             "type": "string"
                           },
                           "invoiceTotal": {
@@ -649,6 +660,7 @@ public class OpenAIService {
                           "transactionType",
                           "date",
                           "counterpartyName",
+                          "description",
                           "invoiceTotal",
                           "confidence",
                           "warnings",
@@ -693,6 +705,150 @@ public class OpenAIService {
         }
 
         return parseTransactionDraft(response);
+    }
+
+    public AITransactionDraftDTO parseTransactionText(
+            String text,
+            LocalDate date,
+            List<AIAccountDTO> accounts,
+            List<AIProductDTO> products) throws Exception {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Transaction description is required");
+        }
+        if (date == null) {
+            throw new IllegalArgumentException("Transaction date is required");
+        }
+
+        String prompt = """
+                Convert the user's plain-language transaction into one purchase or
+                sales draft for human review. Do not create journal lines. The
+                transaction date is %s. Use that date exactly.
+                Copy the user's complete text into description without
+                rephrasing it.
+                Resolve the supplier/customer only to an existing account by name.
+                Match item names to the supplied active products and use the exact
+                product id. Use the product's purchasePrice for purchases or
+                sellingPrice for sales when no unit price is written in the user's
+                text. Copy the matched product's gstRate, cessRate and hsnSacCode
+                exactly; never invent GST rates or HSN/SAC codes. If an item has
+                no matching product or no usable price, return its name and
+                quantity, use a unitPrice of 0, null productId/rates and add a
+                warning so the user can complete the draft. Use invoiceTotal null
+                because the user did not provide an invoice total. Return only
+                JSON matching the schema.
+
+                Existing ledger accounts:
+                %s
+
+                Existing active products:
+                %s
+
+                User transaction:
+                %s
+                """.formatted(
+                date,
+                objectMapper.writeValueAsString(accounts),
+                objectMapper.writeValueAsString(products),
+                text.trim());
+
+        String schema = """
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "transactionType": {"type": "string"},
+                    "date": {"type": ["string", "null"]},
+                    "counterpartyName": {"type": "string"},
+                    "description": {"type": "string"},
+                    "invoiceTotal": {"type": ["number", "null"]},
+                    "confidence": {"type": "string"},
+                    "warnings": {"type": "array", "items": {"type": "string"}},
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "productName": {"type": "string"},
+                          "productId": {"type": ["integer", "null"]},
+                          "quantity": {"type": "number"},
+                          "unitPrice": {"type": "number"},
+                          "gstRate": {"type": ["number", "null"]},
+                          "cessRate": {"type": ["number", "null"]},
+                          "hsnSacCode": {"type": "string"}
+                        },
+                        "required": [
+                          "productName", "productId", "quantity", "unitPrice",
+                          "gstRate", "cessRate", "hsnSacCode"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "transactionType", "date", "counterpartyName", "invoiceTotal",
+                    "description", "confidence", "warnings", "items"
+                  ]
+                }
+                """;
+        String request = """
+                {
+                  "model": %s,
+                  "input": [
+                    {
+                      "role": "developer",
+                      "content": [{"type": "input_text", "text": %s}]
+                    },
+                    {
+                      "role": "user",
+                      "content": [{"type": "input_text", "text": %s}]
+                    }
+                  ],
+                  "text": {
+                    "format": {
+                      "type": "json_schema",
+                      "name": "transaction_draft",
+                      "strict": true,
+                      "schema": %s
+                    }
+                  }
+                }
+                """.formatted(
+                objectMapper.writeValueAsString(model),
+                objectMapper.writeValueAsString(prompt),
+                objectMapper.writeValueAsString(text.trim()),
+                schema);
+
+        String response;
+        try {
+            response = openAIRestClient.post()
+                    .uri("/responses")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .body(String.class);
+        } catch (RestClientResponseException exception) {
+            JsonNode error;
+            try {
+                error = objectMapper.readTree(exception.getResponseBodyAsString())
+                        .path("error");
+            } catch (Exception parsingException) {
+                throw exception;
+            }
+
+            String code = error.path("code").asText();
+            String type = error.path("type").asText();
+            if ("credit_balance_exhausted".equals(code)
+                    || "insufficient_quota".equals(type)) {
+                throw new ResponseStatusException(
+                        HttpStatus.PAYMENT_REQUIRED,
+                        "OpenAI API credits are exhausted. Add billing credits or configure an API key with available quota, then retry transaction parsing.");
+            }
+            throw exception;
+        }
+
+        AITransactionDraftDTO draft = parseTransactionDraft(response);
+        draft.setDate(date);
+        return draft;
     }
 
     /*

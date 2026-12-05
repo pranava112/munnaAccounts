@@ -58,4 +58,10 @@ public class TaxPeriod {
     @JsonIgnore
     public Long getTenantId() { return tenantId; }
     public void setTenantId(Long tenantId) { this.tenantId = tenantId; }
+
+    @jakarta.persistence.Version
+    @jakarta.persistence.Column(nullable=false,columnDefinition="bigint default 0")
+    private Long version = 0L;
+    public Long getVersion() { return version; }
+    public void setVersion(Long value) { version = value; }
 }

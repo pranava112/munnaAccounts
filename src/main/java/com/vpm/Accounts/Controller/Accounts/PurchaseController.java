@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.vpm.Accounts.Entity.Purchase;
@@ -41,20 +42,26 @@ public class PurchaseController {
         return service.getAllAsync();
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/available-credit")
+    public ResponseEntity<java.math.BigDecimal> getAvailableSupplierCredit(
+            @RequestParam String supplierName) {
+        return ResponseEntity.ok(service.getAvailableSupplierCredit(supplierName));
+    }
+
+    @GetMapping("/{id:[0-9]+}")
     public CompletableFuture<ResponseEntity<Purchase>> getById(@NonNull @PathVariable Long id) {
         return service.getByIdAsync(id)
                 .thenApply(ResponseEntity::ok);
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/{id:[0-9]+}")
     public CompletableFuture<ResponseEntity<Object>> updatePurchase(@NonNull @PathVariable Long id, @RequestBody Purchase purchase) {
         return service.updatePurchaseAsync(id, purchase)
                 .thenApply(updated -> ResponseEntity.ok((Object) updated))
                 .exceptionally(this::handleException);
     }
 
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:[0-9]+}")
     public CompletableFuture<ResponseEntity<String>> delete(@NonNull @PathVariable Long id) {
         return service.deleteAsync(id)
                 .thenApply(ResponseEntity::ok);

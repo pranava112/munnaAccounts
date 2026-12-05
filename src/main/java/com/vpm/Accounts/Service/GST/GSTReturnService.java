@@ -6,6 +6,8 @@ import com.vpm.Accounts.DTO.GST.GSTR1HsnSummaryDTO;
 import com.vpm.Accounts.DTO.GST.GSTR1InvoiceSummaryDTO;
 import com.vpm.Accounts.DTO.GST.GSTR1NoteSummaryDTO;
 import com.vpm.Accounts.DTO.GST.GSTR1SummaryDTO;
+import com.vpm.Accounts.DTO.GST.GSTR1SummaryDTO.PreparationCategory;
+import com.vpm.Accounts.DTO.GST.ReportDtos.TaxAmounts;
 import com.vpm.Accounts.Entity.CreditDebitNote;
 import com.vpm.Accounts.Entity.GST.TaxInvoice;
 import com.vpm.Accounts.Entity.GST.TaxInvoiceLine;
@@ -24,6 +26,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Function;
 
 @Service
 public class GSTReturnService {
@@ -43,15 +48,25 @@ public class GSTReturnService {
         this.noteRepository = noteRepository;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private GSTReportDataService reportData;
+
     @Transactional(readOnly = true)
-    public GSTR1SummaryDTO generateGSTR1(LocalDate from, LocalDate to) {
+    public GSTR1SummaryDTO generateGSTR1(LocalDate from, LocalDate to) {return generateGSTR1(from,to,null);}
+
+    @Transactional(readOnly = true)
+    public GSTR1SummaryDTO generateGSTR1(LocalDate from, LocalDate to, Long registrationId) {
+        String companyGstin=reportData.registration(registrationId).getGstin();
         List<TaxInvoice> invoices = invoiceRepository
                 .findByTransactionTypeAndInvoiceDateBetweenAndStatusIn(
-                        "SALES", from, to, RETURNABLE_STATUSES);
+                        "SALES", from, to, RETURNABLE_STATUSES).stream()
+                .filter(i->companyGstin.equalsIgnoreCase(i.getSupplierGSTIN())).toList();
 
         List<CreditDebitNote> notes = noteRepository
                 .findByNoteDateBetweenAndStatus(from, to, InvoiceStatus.CONFIRMED)
                 .stream()
+                .filter(note -> invoiceRepository.findById(note.getOriginalInvoiceId())
+                        .map(i->companyGstin.equalsIgnoreCase(i.getSupplierGSTIN())).orElse(false))
                 .filter(note -> note.getTransactionType() == null
                         || "SALES".equalsIgnoreCase(note.getTransactionType()))
                 .toList();
@@ -61,6 +76,7 @@ public class GSTReturnService {
         List<GSTR1B2CSSummaryDTO> b2csList = new ArrayList<>();
         List<GSTR1ExportSummaryDTO> exportInvoices = new ArrayList<>();
         Map<String, GSTR1B2CSSummaryDTO> b2csAggregator = new HashMap<>();
+        Set<Long> b2csDocumentIds = new HashSet<>();
 
         for (TaxInvoice inv : invoices) {
             boolean isExport = isExportInvoice(inv);
@@ -71,12 +87,15 @@ public class GSTReturnService {
             } else if (hasGSTIN) {
                 b2bInvoices.add(mapToInvoiceSummary(inv));
             } else {
-                BigDecimal taxable = safe(inv.getTaxableAmount());
+                BigDecimal invoiceValue = safe(inv.getGrandTotal());
+                BigDecimal threshold = inv.getInvoiceDate().isBefore(LocalDate.of(2024, 8, 1))
+                        ? new BigDecimal("250000") : B2CL_THRESHOLD;
                 boolean isInterState = isInterStateSupply(inv);
-                if (isInterState && taxable.compareTo(B2CL_THRESHOLD) > 0) {
+                if (isInterState && invoiceValue.compareTo(threshold) > 0) {
                     b2clInvoices.add(mapToInvoiceSummary(inv));
                 } else {
                     aggregateB2CS(inv, b2csAggregator);
+                    b2csDocumentIds.add(inv.getId());
                 }
             }
         }
@@ -106,13 +125,53 @@ public class GSTReturnService {
         summary.setDebitNotes(debitNotes);
         summary.setHsnSummary(hsnSummary);
         calculateOverallTotals(summary);
+        summary.setPreparationSummary(preparationSummary(summary, b2csDocumentIds.size()));
         return summary;
     }
 
     private boolean isExportInvoice(TaxInvoice invoice) {
         String pos = invoice.getPlaceOfSupply();
         return (pos != null && pos.equalsIgnoreCase("96"))
+                || "96".equals(invoice.getCustomerStateCode())
                 || "EXPORT".equalsIgnoreCase(invoice.getCustomerStateCode());
+    }
+
+    private List<PreparationCategory> preparationSummary(GSTR1SummaryDTO summary, long b2csDocuments) {
+        return List.of(
+                category("B2B invoices", summary.getB2b().size(), summary.getB2b(),
+                        row -> amounts(row.getTaxableAmount(), row.getCgst(), row.getSgst(), row.getIgst(), row.getCess())),
+                category("B2CL invoices", summary.getB2cl().size(), summary.getB2cl(),
+                        row -> amounts(row.getTaxableAmount(), row.getCgst(), row.getSgst(), row.getIgst(), row.getCess())),
+                category("B2CS supplies", b2csDocuments, summary.getB2cs(),
+                        row -> amounts(row.getTaxableAmount(), row.getCgst(), row.getSgst(), row.getIgst(), row.getCess())),
+                category("Exports", summary.getExports().size(), summary.getExports(),
+                        row -> amounts(row.getTaxableAmount(), BigDecimal.ZERO, BigDecimal.ZERO, row.getIgst(), row.getCess())),
+                category("Credit notes", summary.getCreditNotes().size(), summary.getCreditNotes(),
+                        row -> amounts(row.getTaxableAmount(), row.getCgst(), row.getSgst(), row.getIgst(), row.getCess())),
+                category("Debit notes", summary.getDebitNotes().size(), summary.getDebitNotes(),
+                        row -> amounts(row.getTaxableAmount(), row.getCgst(), row.getSgst(), row.getIgst(), row.getCess())),
+                new PreparationCategory("Net summary (credit notes deducted)", 0,
+                        summary.getTotalTaxableAmount(), summary.getTotalCgst(), summary.getTotalSgst(),
+                        summary.getTotalIgst(), summary.getTotalCess())
+        );
+    }
+
+    private <T> PreparationCategory category(String label, long documents, List<T> rows,
+            Function<T, TaxAmounts> mapper) {
+        TaxAmounts total = new TaxAmounts(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO);
+        for (T row : rows) {
+            TaxAmounts amount = mapper.apply(row);
+            total = new TaxAmounts(total.taxable().add(amount.taxable()), total.cgst().add(amount.cgst()),
+                    total.sgst().add(amount.sgst()), total.igst().add(amount.igst()), total.cess().add(amount.cess()));
+        }
+        return new PreparationCategory(label, documents, total.taxable(), total.cgst(), total.sgst(),
+                total.igst(), total.cess());
+    }
+
+    private TaxAmounts amounts(BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
+            BigDecimal igst, BigDecimal cess) {
+        return new TaxAmounts(safe(taxable), safe(cgst), safe(sgst), safe(igst), safe(cess));
     }
 
     private boolean isInterStateSupply(TaxInvoice invoice) {

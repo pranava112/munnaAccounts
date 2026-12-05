@@ -40,6 +40,14 @@ public class Accounts_Service {
         this.transactionTemplate = transactionTemplate;
     }
 
+    private void validatePartyPhone(Account account) {
+        boolean party = account.getType() == AccountType.DEBTORS || account.getType() == AccountType.CREDITORS
+                || "DEBTORS".equals(account.getAccountGroup()) || "CREDITORS".equals(account.getAccountGroup());
+        String digits = account.getPhoneNumber() == null ? "" : account.getPhoneNumber().replaceAll("\\D", "");
+        if (party && !digits.matches("[0-9]{10}")) throw new IllegalArgumentException("Enter a registered 10-digit mobile number for this debtor or creditor");
+        if (!digits.isEmpty()) account.setPhoneNumber(digits);
+    }
+
     public void initializeDefaultAccounts(@NonNull Long tenantId) {
         TenantContext.set(tenantId);
         try {
@@ -81,7 +89,10 @@ public class Accounts_Service {
     public CompletableFuture<Account> saveAccountAsync(
             @NonNull Long tenantId,
             @NonNull Account account) {
-        return executeForTenant(tenantId, () -> accountRepository.save(account));
+        return executeForTenant(tenantId, () -> {
+            validatePartyPhone(account);
+            return accountRepository.save(account);
+        });
     }
 
     @Async("accountExecutor")
@@ -97,6 +108,7 @@ public class Accounts_Service {
             @NonNull Long id,
             @NonNull Account account) {
         return executeForTenant(tenantId, () -> {
+            validatePartyPhone(account);
             return accountRepository.findById(id)
                 .map(existing -> {
                     existing.setName(account.getName());

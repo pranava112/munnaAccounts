@@ -1,12 +1,20 @@
 package com.vpm.Accounts.Entity;
 
-import jakarta.persistence.*;
-
 import java.math.BigDecimal;
 
-import com.fasterxml.jackson.annotation.JsonBackReference;
 import org.hibernate.annotations.TenantId;
+
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.vpm.Accounts.security.TenantEntityListener;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 
 @Entity
 @EntityListeners(TenantEntityListener.class)
@@ -57,4 +65,16 @@ public class SaleItem {
     public void setSale(Sale sale) { this.sale = sale; }
     public Long getTenantId() { return tenantId; }
     public void setTenantId(Long tenantId) { this.tenantId = tenantId; }
+
+    // Inside SaleItem.java
+@Column(name = "cost_price_at_sale", precision = 15, scale = 2)
+private BigDecimal costPriceAtSale;
+
+public BigDecimal getCostPriceAtSale() {
+    return costPriceAtSale;
+}
+
+public void setCostPriceAtSale(BigDecimal costPriceAtSale) {
+    this.costPriceAtSale = costPriceAtSale;
+}
 }

@@ -1,89 +1,3 @@
-
-
-// package com.vpm.Accounts.Entity;
-
-// import jakarta.persistence.*;
-// import java.util.*;
-// import com.fasterxml.jackson.annotation.JsonManagedReference;
-
-// @Entity
-// public class Purchase {
-
-//     @Id
-//     @GeneratedValue(strategy = GenerationType.IDENTITY)
-//     private Long id;
-
-//     private String supplierName;//private Long supplierId;
-//     private String date;
-//     private Long phoneNo;
-
-//      @Column(unique = true)
-//     private String voucherNumber;
-
-//     @OneToMany(
-//             mappedBy = "purchase",
-//             cascade = CascadeType.ALL,
-//             orphanRemoval = true,
-//             fetch = FetchType.EAGER
-//     )
-//     @JsonManagedReference
-//     private List<PurchaseItem> items = new ArrayList<>();
-
-//     // ✅ HELPER METHODS
-//     public void addItem(PurchaseItem item) {
-//         items.add(item);
-//         item.setPurchase(this);
-//     }
-
-//     public void setItems(List<PurchaseItem> items) {
-//         this.items = items;
-//         if (items != null) {
-//             items.forEach(i -> i.setPurchase(this));
-//         }
-//     }
-
-//     // ✅ GETTERS & SETTERS
-//     public Long getId() {
-//         return id;
-//     }
-
-//      public String getVoucherNumber(){
-//         return voucherNumber;
-//     }
-
-//     public void setVoucherNumber(String voucherNumber){
-//         this.voucherNumber=voucherNumber;
-//     }
-
-//     public String getSupplierName() {
-//         return supplierName;
-//     }
-
-//     public void setSupplierName(String supplierName) {
-//         this.supplierName = supplierName;
-//     }
-
-//     public String getDate() {
-//         return date;
-//     }
-
-//     public void setDate(String date) {
-//         this.date = date;
-//     }
-
-//     public Long getPhoneNo() {
-//         return phoneNo;
-//     }
-
-//     public void setPhoneNo(Long phoneNo) {
-//         this.phoneNo = phoneNo;
-//     }
-
-//     public List<PurchaseItem> getItems() {
-//         return items;
-//     }
-// }
-
 package com.vpm.Accounts.Entity;
 
 import java.time.LocalDate;
@@ -107,9 +21,45 @@ public class Purchase {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal settledAmount = java.math.BigDecimal.ZERO;
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal creditAppliedAmount = java.math.BigDecimal.ZERO;
+    @Column(length = 4000)
+    private String settlementReference;
+    @jakarta.persistence.Transient
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private boolean applyAvailableSupplierCredit;
+
+    public java.math.BigDecimal getSettledAmount() { return settledAmount; }
+    public void setSettledAmount(java.math.BigDecimal value) { settledAmount = value; }
+    public java.math.BigDecimal getCreditAppliedAmount() { return creditAppliedAmount; }
+    public void setCreditAppliedAmount(java.math.BigDecimal value) { creditAppliedAmount = value == null ? java.math.BigDecimal.ZERO : value; }
+    public String getSettlementReference() { return settlementReference; }
+    public void setSettlementReference(String value) { settlementReference = value; }
+    public boolean isApplyAvailableSupplierCredit() { return applyAvailableSupplierCredit; }
+    public void setApplyAvailableSupplierCredit(boolean value) { applyAvailableSupplierCredit = value; }
+    public java.math.BigDecimal getOutstandingAmount() {
+        return (grandTotal == null ? java.math.BigDecimal.ZERO : grandTotal)
+                .subtract(cashPaid == null ? java.math.BigDecimal.ZERO : cashPaid)
+                .subtract(settledAmount == null ? java.math.BigDecimal.ZERO : settledAmount)
+                .subtract(creditAppliedAmount == null ? java.math.BigDecimal.ZERO : creditAppliedAmount)
+                .max(java.math.BigDecimal.ZERO);
+    }
+    public String getPaymentStatus() {
+        return getOutstandingAmount().signum() == 0 ? "PAID"
+                : ((cashPaid == null ? java.math.BigDecimal.ZERO : cashPaid)
+                    .add(settledAmount == null ? java.math.BigDecimal.ZERO : settledAmount)
+                    .add(creditAppliedAmount == null ? java.math.BigDecimal.ZERO : creditAppliedAmount)
+                    .signum() > 0 ? "PARTIAL" : "UNPAID");
+    }
+
     private String supplierName;
 
     private LocalDate date;
+
+    @Column(length = 2000)
+    private String description;
 
     private Long phoneNo;
 
@@ -133,6 +83,9 @@ public class Purchase {
 
     @Column(precision = 19, scale = 2)
     private java.math.BigDecimal grandTotal = java.math.BigDecimal.ZERO;
+
+    @Column(precision = 19, scale = 2)
+    private java.math.BigDecimal cashPaid = java.math.BigDecimal.ZERO;
 
     @Column
     private String voucherNumber;
@@ -208,6 +161,14 @@ public class Purchase {
         this.date = date;
     }
 
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
     public Long getPhoneNo() {
         return phoneNo;
     }
@@ -230,6 +191,8 @@ public class Purchase {
     public void setGstTotal(java.math.BigDecimal value) { this.gstTotal = value; }
     public java.math.BigDecimal getGrandTotal() { return grandTotal; }
     public void setGrandTotal(java.math.BigDecimal value) { this.grandTotal = value; }
+    public java.math.BigDecimal getCashPaid() { return cashPaid; }
+    public void setCashPaid(java.math.BigDecimal value) { this.cashPaid = value == null ? java.math.BigDecimal.ZERO : value; }
 
     public String getVoucherNumber() {
         return voucherNumber;
@@ -250,4 +213,14 @@ public class Purchase {
     public List<PurchaseItem> getItems() {
         return items;
     }
+
+    @Column(length=100)
+    private String supplierInvoiceNumber;
+    public String getSupplierInvoiceNumber() { return supplierInvoiceNumber; }
+    public void setSupplierInvoiceNumber(String value) { supplierInvoiceNumber = value; }
+
+    
+    private Long gstRegistrationId;
+    public Long getGstRegistrationId() { return gstRegistrationId; }
+    public void setGstRegistrationId(Long value) { gstRegistrationId = value; }
 }

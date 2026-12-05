@@ -23,7 +23,7 @@ import com.vpm.Accounts.security.TenantEntityListener;
 
 @Entity
 @EntityListeners(TenantEntityListener.class)
-@jakarta.persistence.Table(name = "account")
+@jakarta.persistence.Table(name = "account", indexes = @jakarta.persistence.Index(name = "idx_account_tenant_phone", columnList = "tenant_id,phone_number"))
 public class Account {
 
     @Id

@@ -1,105 +1,3 @@
-
-// package com.vpm.Accounts.Entity;
-
-// import jakarta.persistence.*;
-// import java.util.*;
-// import com.fasterxml.jackson.annotation.JsonManagedReference;
-
-// @Entity
-// public class JournalEntry {
-
-//     @Id
-//     @GeneratedValue(strategy = GenerationType.IDENTITY)
-//     private Long id;
-
-//     @Column(unique = true)
-//     private String voucherNumber;
-
-//     private String entryDate;
-//     private String description;
-
-//     @OneToMany(
-//             mappedBy = "journalEntry",
-//             cascade = CascadeType.ALL,
-//             orphanRemoval = true,
-//             fetch = FetchType.EAGER   // ⚠️ can keep, but see note below
-//     )
-//     @JsonManagedReference
-//     private List<JournalEntryLine> lines = new ArrayList<>();
-
-
-//     @ManyToOne(fetch=FetchType.LAZY)
-//     private FinancialYear financialYear;
-
-//     @ManyToOne(fetch=FetchType.LAZY)
-//     private AccountingPeriod accountingPeriod;
-
-//     // =========================
-//     // ✅ GETTERS & SETTERS
-//     // =========================
-
-//     public Long getId() {
-//         return id;
-//     }
-
-//     public String getVoucherNumber(){
-//         return voucherNumber;
-//     }
-
-//     public void setVoucherNumber(String voucherNumber){
-//         this.voucherNumber=voucherNumber;
-//     }
-
-//     public void setId(Long id) {
-//         this.id = id;
-//     }
-
-//     public String getEntryDate() {
-//         return entryDate;
-//     }
-
-//     public void setEntryDate(String entryDate) {
-//         this.entryDate = entryDate;
-//     }
-
-//     public String getDescription() {
-//         return description;
-//     }
-
-//     public void setDescription(String description) {
-//         this.description = description;
-//     }
-
-//     public List<JournalEntryLine> getLines() {
-//         return lines;
-//     }
-
-//     public void setLines(List<JournalEntryLine> lines) {
-//         this.lines = lines;
-//     }
-
-//     public FinancialYear getFinancialYear()
-//     {
-//         return financialYear;
-//     }
-
-//     public void setFinancialYear(FinancialYear financialYear){
-//         this.financialYear=financialYear;
-//     }
-
-//     public AccountingPeriod getAccountingPeriod(){
-//         return accountingPeriod;
-//     }
-
-//     public void setAccountingPeriod(AccountingPeriod accountingPeriod){
-//         this.accountingPeriod=accountingPeriod;
-//     }
-
-// }
-
-
-
-
 package com.vpm.Accounts.Entity;
 
 import java.time.LocalDate;
@@ -110,7 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 
 import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
+// import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -126,9 +24,10 @@ import org.hibernate.annotations.TenantId;
 import com.vpm.Accounts.security.TenantEntityListener;
 
 @Entity
-@Table(uniqueConstraints = @UniqueConstraint(
-        name = "uk_journal_tenant_voucher",
-        columnNames = {"tenant_id", "voucher_number"}))
+@Table(uniqueConstraints = {
+        @UniqueConstraint(name = "uk_journal_tenant_voucher", columnNames = {"tenant_id", "voucher_number"}),
+        @UniqueConstraint(name = "uk_journal_tenant_request", columnNames = {"tenant_id", "request_id"})
+})
 @EntityListeners(TenantEntityListener.class)
 public class JournalEntry {
 
@@ -136,8 +35,27 @@ public class JournalEntry {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @jakarta.persistence.Version
+    private Long version;
+    public Long getVersion() { return version; }
+    public void setVersion(Long value) { version = value; }
+
+    @jakarta.persistence.ElementCollection(fetch = FetchType.EAGER)
+    @jakarta.persistence.CollectionTable(name = "journal_bill_allocation",
+            joinColumns = @jakarta.persistence.JoinColumn(name = "journal_entry_id"))
+    @jakarta.persistence.OrderColumn(name = "allocation_order")
+    private List<BillAllocation> billAllocations = new ArrayList<>();
+
+    public List<BillAllocation> getBillAllocations() { return billAllocations; }
+    public void setBillAllocations(List<BillAllocation> value) { billAllocations = value; }
+
     @Column
     private String voucherNumber;
+
+    @Column(name = "request_id", length = 64)
+    private String requestId;
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String value) { requestId = value; }
 
     @Column(nullable = false)
     private LocalDate entryDate;

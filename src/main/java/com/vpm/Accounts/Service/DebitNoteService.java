@@ -51,6 +51,25 @@ public class DebitNoteService {
     }
 
     @Transactional
+    public CreditDebitNote updateDraft(Long id, CreditDebitNote note) {
+        if (note == null) {
+            throw badRequest("Debit note details are required");
+        }
+        if (note.getTransactionType() != null
+                && !"PURCHASE".equalsIgnoreCase(note.getTransactionType().trim())) {
+            throw badRequest("Debit notes can only be created for purchase returns");
+        }
+        if (note.getNoteType() != null
+                && note.getNoteType() != NoteType.DEBIT
+                && note.getNoteType() != NoteType.DEBIT_NOTE) {
+            throw badRequest("Purchase returns require a debit note");
+        }
+        note.setTransactionType("PURCHASE");
+        note.setNoteType(NoteType.DEBIT);
+        return taxApiService.updateDraftNote(id, note);
+    }
+
+    @Transactional
     public CreditDebitNote confirm(Long id) {
         findById(id);
         return taxApiService.confirmNote(id);

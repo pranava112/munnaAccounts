@@ -51,6 +51,25 @@ public class CreditNoteService {
     }
 
     @Transactional
+    public CreditDebitNote updateDraft(Long id, CreditDebitNote note) {
+        if (note == null) {
+            throw badRequest("Credit note details are required");
+        }
+        if (note.getTransactionType() != null
+                && !"SALES".equalsIgnoreCase(note.getTransactionType().trim())) {
+            throw badRequest("Credit notes can only be created for sales returns");
+        }
+        if (note.getNoteType() != null
+                && note.getNoteType() != NoteType.CREDIT
+                && note.getNoteType() != NoteType.CREDIT_NOTE) {
+            throw badRequest("Sales returns require a credit note");
+        }
+        note.setTransactionType("SALES");
+        note.setNoteType(NoteType.CREDIT);
+        return taxApiService.updateDraftNote(id, note);
+    }
+
+    @Transactional
     public CreditDebitNote confirm(Long id) {
         findById(id);
         return taxApiService.confirmNote(id);

@@ -25,6 +25,9 @@ public class TaxInvoiceLine {
 
     private String hsnSacCode;
 
+    @Column(name = "gst_uqc", length = 3)
+    private String gstUqc;
+
     @Column(name = "product_id")
     private Long productId;
 
@@ -79,6 +82,14 @@ public class TaxInvoiceLine {
 
     public void setHsnSacCode(String hsnSacCode) {
         this.hsnSacCode = hsnSacCode;
+    }
+
+    public String getGstUqc() {
+        return gstUqc;
+    }
+
+    public void setGstUqc(String gstUqc) {
+        this.gstUqc = gstUqc;
     }
 
     public Long getProductId() {
@@ -177,4 +188,9 @@ public class TaxInvoiceLine {
     public void setTenantId(Long tenantId) {
         this.tenantId = tenantId;
     }
+
+    @jakarta.persistence.Column(length=30)
+    private String gstSupplyType = "TAXABLE";
+    public String getGstSupplyType() { return gstSupplyType; }
+    public void setGstSupplyType(String value) { gstSupplyType = value; }
 }

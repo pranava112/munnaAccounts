@@ -366,6 +366,7 @@ public class AITransactionPostingService {
         Purchase purchase = new Purchase();
         purchase.setSupplierName(draft.getCounterpartyName().trim());
         purchase.setDate(draft.getDate());
+        purchase.setDescription(blankToNull(draft.getDescription()));
         List<PurchaseItem> items = new ArrayList<>();
 
         for (AITransactionItemDTO item : draft.getItems()) {
@@ -396,6 +397,7 @@ public class AITransactionPostingService {
         Sale sale = new Sale();
         sale.setCustomerName(draft.getCounterpartyName().trim());
         sale.setDate(draft.getDate());
+        sale.setDescription(blankToNull(draft.getDescription()));
         List<SaleItem> items = new ArrayList<>();
 
         for (AITransactionItemDTO item : draft.getItems()) {
@@ -438,8 +440,8 @@ public class AITransactionPostingService {
         if (draft.getCounterpartyName() == null || draft.getCounterpartyName().isBlank()) {
             throw new IllegalArgumentException("Supplier/customer name is required");
         }
-        if (draft.getInvoiceTotal() == null || draft.getInvoiceTotal().signum() <= 0) {
-            throw new IllegalArgumentException("Invoice total must be greater than zero");
+        if (draft.getInvoiceTotal() != null && draft.getInvoiceTotal().signum() <= 0) {
+            throw new IllegalArgumentException("Invoice total must be greater than zero when provided");
         }
         if (draft.getItems() == null || draft.getItems().isEmpty()) {
             throw new IllegalArgumentException("At least one invoice item is required");
@@ -563,6 +565,9 @@ public class AITransactionPostingService {
     }
 
     private void requireInvoiceTotal(BigDecimal expected, BigDecimal actual, String type) {
+        if (expected == null) {
+            return;
+        }
         BigDecimal calculated = zeroIfNull(actual).setScale(2, RoundingMode.HALF_UP);
         BigDecimal invoice = expected.setScale(2, RoundingMode.HALF_UP);
         if (calculated.compareTo(invoice) != 0) {

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.vpm.Accounts.Entity.JournalEntry;
@@ -46,6 +47,13 @@ public class JournalEntryController {
         return journalEntryService.getEntryByIdAsync( id)
                 .thenApply(entryOpt -> entryOpt.map(ResponseEntity::ok)
                         .orElse(ResponseEntity.notFound().build()));
+    }
+
+    @GetMapping("/by-voucher")
+    public ResponseEntity<JournalEntry> getEntryByVoucher(@RequestParam String voucherNumber) {
+        return journalEntryService.getEntryByVoucherNumber(voucherNumber)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
     }
     
     @PutMapping("/{id}")

@@ -54,10 +54,14 @@ public class JournalEntryLine {
 	public void setId( Long id) {this.id=id;}
 	
 	public BigDecimal getDebit() {return debit;}
-	public void setDebit(BigDecimal debit) {this.debit=debit;}
+	public void setDebit(BigDecimal debit) {
+		this.debit = debit;
+	}
 	
 	public BigDecimal getCredit() {return credit;}
-	public void setCredit(BigDecimal credit) {this.credit=credit;}
+	public void setCredit(BigDecimal credit) {
+		this.credit = credit;
+	}
 	
 	public JournalEntry getJournalEntry() {return journalEntry;}
 	public void setJournalEntry(JournalEntry journalEntry) {this.journalEntry=journalEntry;}

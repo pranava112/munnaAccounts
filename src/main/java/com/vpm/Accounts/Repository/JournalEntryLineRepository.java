@@ -85,5 +85,23 @@ public interface JournalEntryLineRepository
             @Param("toDate") LocalDate toDate
     );
 
+    @Query("""
+        SELECT COALESCE(SUM(COALESCE(l.credit, 0) - COALESCE(l.debit, 0)), 0)
+        FROM JournalEntryLine l
+        WHERE l.account.id = :accountId
+        """)
+    java.math.BigDecimal findCreditBalanceByAccountId(
+            @Param("accountId") Long accountId
+    );
+
+    @Query("""
+        SELECT COALESCE(SUM(COALESCE(l.debit, 0) - COALESCE(l.credit, 0)), 0)
+        FROM JournalEntryLine l
+        WHERE l.account.id = :accountId
+        """)
+    java.math.BigDecimal findDebitBalanceByAccountId(
+            @Param("accountId") Long accountId
+    );
+
     boolean existsByAccount_Id(Long accountId);
 }

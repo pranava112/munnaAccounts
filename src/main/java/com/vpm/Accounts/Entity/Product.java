@@ -1,13 +1,23 @@
-
-
 package com.vpm.Accounts.Entity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import jakarta.persistence.*;
 import org.hibernate.annotations.TenantId;
+
 import com.vpm.Accounts.security.TenantEntityListener;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
 @Table(name = "products", uniqueConstraints = @UniqueConstraint(
@@ -31,6 +41,18 @@ public class Product {
 
     @Column(name = "hsn_sac_code", length = 8)
     private String hsnSacCode;
+
+    @Column(name = "gst_uqc", length = 3)
+    private String gstUqc;
+
+    //   @Column(name = "units", length = 8)
+    // private String units;
+
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "unit_id")
+     private Units unit;
+
+
 
     @Column(name = "gst_rate", precision = 5, scale = 2)
     private BigDecimal gstRate = BigDecimal.ZERO;
@@ -59,6 +81,13 @@ public class Product {
     @TenantId
     @Column(name = "tenant_id", nullable = false, updatable = false)
     private Long tenantId;
+
+
+//     @Column(name = "category", length = 100)
+// private String category = "Uncategorized";
+
+// @Column(name = "reorder_level", precision = 19, scale = 2)
+// private BigDecimal reorderLevel = BigDecimal.ZERO;
 
     public Long getId() {
         return id;
@@ -106,6 +135,14 @@ public class Product {
 
     public void setHsnSacCode(String hsnSacCode) {
         this.hsnSacCode = hsnSacCode;
+    }
+
+    public String getGstUqc() {
+        return gstUqc;
+    }
+
+    public void setGstUqc(String gstUqc) {
+        this.gstUqc = gstUqc;
     }
 
     public BigDecimal getGstRate() {
@@ -198,4 +235,72 @@ public class Product {
     public void setTenantId(Long tenantId) {
         this.tenantId = tenantId;
     }
+
+    public Units getUnits() {
+        return unit;
+    }
+
+    public void setUnits(Units unit) {
+        this.unit = unit;
+    }
+    
+    @Column(name = "cost_price", precision = 15, scale = 2)
+private BigDecimal costPrice;
+
+public BigDecimal getCostPrice (){
+    return costPrice;
+}
+
+public void setCostPrice(BigDecimal costPrice){
+    this.costPrice=costPrice;
+}
+
+    @jakarta.persistence.Column(length=30)
+    private String gstSupplyType = "TAXABLE";
+    public String getGstSupplyType() { return gstSupplyType; }
+    public void setGstSupplyType(String value) { gstSupplyType = value; }
+
+
+//     public String getCategory() {
+//     return category;
+// }
+
+// public void setCategory(String category) {
+//     this.category = category;
+// }
+
+// public BigDecimal getReorderLevel() {
+//     return reorderLevel;
+// }
+
+// public void setReorderLevel(BigDecimal reorderLevel) {
+//     this.reorderLevel = reorderLevel;
+// }
+
+
+@Column(name = "category", length = 100)
+private String category = "Uncategorized";
+
+@Column(name = "reorder_level", precision = 19, scale = 2)
+private BigDecimal reorderLevel = BigDecimal.ZERO;
+
+public String getCategory() {
+    return category;
+}
+
+public void setCategory(String category) {
+    this.category = (category == null || category.isBlank())
+            ? "Uncategorized"
+            : category.trim();
+}
+
+public BigDecimal getReorderLevel() {
+    return reorderLevel == null ? BigDecimal.ZERO : reorderLevel;
+}
+
+public void setReorderLevel(BigDecimal reorderLevel) {
+    this.reorderLevel = reorderLevel == null
+            ? BigDecimal.ZERO
+            : reorderLevel;
+}
 }

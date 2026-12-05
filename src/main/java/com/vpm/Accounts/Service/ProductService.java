@@ -39,6 +39,7 @@ import com.vpm.Accounts.Repository.JournalEntryRepository;
 import com.vpm.Accounts.Repository.ProductRepository;
 import com.vpm.Accounts.Repository.PurchaseRepository;
 import com.vpm.Accounts.Repository.SaleRepository;
+import com.vpm.Accounts.Repository.UnitsRepository;
 import com.vpm.Accounts.Entity.Sale;
 import com.vpm.Accounts.Entity.SaleItem;
 import com.vpm.Accounts.security.TenantContext;
@@ -63,6 +64,9 @@ public class ProductService {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private UnitsRepository unitsRepository;
 
     @Value("${app.barcode.directory:}")
     private String barcodeDirectory;
@@ -91,6 +95,7 @@ public class ProductService {
     public Product saveProduct(Product p) {
 
         validateTaxDetails(p);
+        validateInventoryDetails(p);
         if (!p.getActive()) {
             p.setActive(true);
         }
@@ -354,19 +359,30 @@ public class ProductService {
             @NonNull Product p) {
 
         Product existing = getProductById(id);
+        validateTaxDetails(p);
+        validateInventoryDetails(p);
 
         existing.setName(p.getName());
         existing.setCode(p.getCode());
         existing.setPurchasePrice(p.getPurchasePrice());
         existing.setSellingPrice(p.getSellingPrice());
-        validateTaxDetails(p);
         existing.setHsnSacCode(p.getHsnSacCode());
+        existing.setGstUqc(p.getGstUqc());
         existing.setGstRate(p.getGstRate());
+        existing.setGstSupplyType(p.getGstSupplyType());
         existing.setCessRate(p.getCessRate());
+        existing.setUnits(p.getUnits());
+        existing.setCategory(p.getCategory());
+        existing.setReorderLevel(p.getReorderLevel());
+        if (p.getOpeningStockQuantity() != null) {
+            existing.setOpeningStockQuantity(p.getOpeningStockQuantity());
+        }
         existing.setActive(p.getActive());
 
         // Keep Existing Barcode
         Product updated = repo.save(existing);
+        recalculateCurrentStockQuantity(updated.getId());
+        updated = getProductById(updated.getId());
 
         createOpeningStockJournal(updated);
 
@@ -380,7 +396,51 @@ public class ProductService {
         return updated;
     }
 
+    private void validateInventoryDetails(Product product) {
+        if (product.getName() == null || product.getName().isBlank()) {
+            throw new IllegalArgumentException("Product name is required");
+        }
+        product.setName(product.getName().trim());
+
+        if (product.getUnits() == null || product.getUnits().getId() == null) {
+            throw new IllegalArgumentException("Unit of measurement is required");
+        }
+
+        com.vpm.Accounts.Entity.Units unit = unitsRepository.findById(product.getUnits().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid unit of measurement"));
+        product.setUnits(unit);
+
+        product.setCategory(product.getCategory());
+
+        BigDecimal purchasePrice = product.getPurchasePrice() == null
+                ? BigDecimal.ZERO : product.getPurchasePrice();
+        BigDecimal sellingPrice = product.getSellingPrice() == null
+                ? BigDecimal.ZERO : product.getSellingPrice();
+        BigDecimal openingStock = product.getOpeningStockQuantity() == null
+                ? BigDecimal.ZERO : product.getOpeningStockQuantity();
+        BigDecimal reorderLevel = product.getReorderLevel();
+
+        if (purchasePrice.signum() < 0 || sellingPrice.signum() < 0
+                || openingStock.signum() < 0
+                || reorderLevel.signum() < 0) {
+            throw new IllegalArgumentException(
+                    "Prices and stock quantities cannot be negative");
+        }
+
+        product.setPurchasePrice(purchasePrice);
+        product.setSellingPrice(sellingPrice);
+        product.setOpeningStock(openingStock);
+        product.setReorderLevel(reorderLevel);
+    }
+
     private void validateTaxDetails(Product product) {
+        if(product==null)throw new IllegalArgumentException("Product is required");
+        String supply=product.getGstSupplyType()==null?"TAXABLE":product.getGstSupplyType().trim().toUpperCase();
+        if(!java.util.Set.of("TAXABLE","ZERO_RATED","NIL_RATED","EXEMPT","NON_GST").contains(supply))throw new IllegalArgumentException("Invalid GST supply classification");
+        product.setGstSupplyType(supply);
+        if(java.util.Set.of("NIL_RATED","EXEMPT","NON_GST").contains(supply)
+                && ((product.getGstRate()!=null && product.getGstRate().signum()!=0) || (product.getCessRate()!=null && product.getCessRate().signum()!=0)))
+            throw new IllegalArgumentException("Nil-rated, exempt and non-GST items require zero GST and cess rates");
         if (product == null) {
             throw new IllegalArgumentException("Product is required");
         }
@@ -399,6 +459,7 @@ public class ProductService {
         if (product.getHsnSacCode() != null) {
             product.setHsnSacCode(product.getHsnSacCode().trim());
         }
+        product.setGstUqc(com.vpm.Accounts.Service.GST.GSTUnitOfQuantity.normalize(product.getGstUqc()));
     }
 
     @Async("accountExecutor")

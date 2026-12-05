@@ -14,7 +14,11 @@ public class TradingAccountDTO {
     private BigDecimal totalDirectExpenses;
 
     private BigDecimal purchases;
+    private BigDecimal purchaseReturns;
+    private BigDecimal netPurchases;
     private BigDecimal sales;
+    private BigDecimal salesReturns;
+    private BigDecimal netSales;
     private BigDecimal openingStock;
     private BigDecimal stockIntroduced;
     private BigDecimal closingStock;
@@ -66,12 +70,44 @@ public class TradingAccountDTO {
         this.purchases = purchases;
     }
 
+    public BigDecimal getPurchaseReturns() {
+        return purchaseReturns;
+    }
+
+    public void setPurchaseReturns(BigDecimal purchaseReturns) {
+        this.purchaseReturns = purchaseReturns;
+    }
+
+    public BigDecimal getNetPurchases() {
+        return netPurchases;
+    }
+
+    public void setNetPurchases(BigDecimal netPurchases) {
+        this.netPurchases = netPurchases;
+    }
+
     public BigDecimal getSales() {
         return sales;
     }
 
     public void setSales(BigDecimal sales) {
         this.sales = sales;
+    }
+
+    public BigDecimal getSalesReturns() {
+        return salesReturns;
+    }
+
+    public void setSalesReturns(BigDecimal salesReturns) {
+        this.salesReturns = salesReturns;
+    }
+
+    public BigDecimal getNetSales() {
+        return netSales;
+    }
+
+    public void setNetSales(BigDecimal netSales) {
+        this.netSales = netSales;
     }
 
     public BigDecimal getOpeningStock() {

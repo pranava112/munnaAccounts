@@ -1,5 +1,7 @@
 package com.vpm.Accounts.Service.GST;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.vpm.Accounts.DTO.GST.GSTCalculationRequest;
 import com.vpm.Accounts.DTO.GST.GSTCalculationResponse;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,32 @@ class GSTCalculationServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.calculate(null));
         assertThrows(IllegalArgumentException.class, () -> service.calculate(
                 request("100", "101", false, "29", "29", null)));
+    }
+
+    @Test
+    void inclusiveRoundingPreservesEveryPaiseAndNeverProducesNegativeTax() {
+        for (String rate : new String[]{"0", "0.25", "3", "5", "12", "18", "28"}) {
+            for (String cess : new String[]{"0", "1", "12"}) {
+                for (int paise = 1; paise <= 1000; paise++) {
+                    String gross = BigDecimal.valueOf(paise, 2).toPlainString();
+                    var result = service.calculate(request(gross, rate, true, "29", "29", cess));
+                    assertEquals(0, new BigDecimal(gross).compareTo(result.getInvoiceTotal()), gross + " at " + rate);
+                    assertTrue(result.getCgst().signum() >= 0 && result.getSgst().signum() >= 0 && result.getCess().signum() >= 0);
+                    assertEquals(0, result.getInvoiceTotal().compareTo(result.getTaxableAmount().add(result.getTotalTax())));
+                }
+            }
+        }
+    }
+
+    @Test
+    void intraStateOddPaisaTaxUsesTheSameCgstAndSgstComponent() {
+        GSTCalculationResponse response = service.calculate(request(
+                "2119.00", "5", false, "29", "29", null));
+
+        assertEquals(new BigDecimal("105.95"), response.getTotalTax());
+        assertEquals(new BigDecimal("52.98"), response.getCgst());
+        assertEquals(new BigDecimal("52.97"), response.getSgst());
+        assertEquals(new BigDecimal("2224.95"), response.getInvoiceTotal());
     }
 
     private GSTCalculationRequest request(

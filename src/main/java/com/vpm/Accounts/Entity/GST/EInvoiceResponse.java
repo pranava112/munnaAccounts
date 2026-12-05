@@ -14,4 +14,17 @@ public class EInvoiceResponse {
     public void setStatus(String status) { this.status = status; }
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
+
+    
+    private java.time.LocalDate ackDate;
+    public java.time.LocalDate getAckDate() { return ackDate; }
+    public void setAckDate(java.time.LocalDate value) { ackDate = value; }
+    
+    private String qrCode;
+    public String getQrCode() { return qrCode; }
+    public void setQrCode(String value) { qrCode = value; }
+    
+    private String signedInvoice;
+    public String getSignedInvoice() { return signedInvoice; }
+    public void setSignedInvoice(String value) { signedInvoice = value; }
 }

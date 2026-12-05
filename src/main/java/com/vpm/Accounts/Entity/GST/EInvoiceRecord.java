@@ -25,8 +25,10 @@ public class EInvoiceRecord {
 
     private LocalDate ackDate;
 
+    @Lob
     private String qrCode;
 
+    @Lob
     private String signedInvoice;
 
     private String status;

@@ -114,5 +114,17 @@ public interface JournalEntryRepository
     void deleteByVoucherNumber(
             String voucherNumber
     );
+
+    // Add this line to resolve the symbol error
+    Optional<JournalEntry> findFirstByVoucherNumber(String voucherNumber);
+
+
+    Optional<JournalEntry> findFirstByRequestId(String requestId);
+    Optional<JournalEntry> findFirstByVoucherNumberIgnoreCase(String voucherNumber);
+
+    @org.springframework.data.jpa.repository.Query("select distinct j from JournalEntry j join j.billAllocations a where a.billType = :billType and a.billId = :billId order by j.entryDate, j.id")
+    List<JournalEntry> findBillSettlements(
+        @org.springframework.data.repository.query.Param("billType") String billType,
+        @org.springframework.data.repository.query.Param("billId") Long billId);
 }
 

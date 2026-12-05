@@ -20,6 +20,7 @@ import com.vpm.Accounts.DTO.AI.AIAccountDTO;
 import com.vpm.Accounts.DTO.AI.AIJournalDraftDTO;
 import com.vpm.Accounts.DTO.AI.AIProductDTO;
 import com.vpm.Accounts.DTO.AI.AITransactionDraftDTO;
+import com.vpm.Accounts.DTO.AI.AITransactionTextRequest;
 // import com.vpm.Accounts.Entity.Account;
 import com.vpm.Accounts.Entity.JournalEntry;
 import com.vpm.Accounts.Entity.Product;
@@ -75,6 +76,27 @@ public class AIController {
         } catch (Exception exception) {
             return ResponseEntity.badRequest().body(
                     "AI document processing failed: " + exception.getMessage());
+        }
+    }
+
+    @PostMapping("/parse-transaction-text")
+    public ResponseEntity<?> parseTransactionText(
+            @RequestBody AITransactionTextRequest request) {
+        try {
+            if (request == null) {
+                throw new IllegalArgumentException("Transaction description is required");
+            }
+            return ResponseEntity.ok(aiProviderRouter.parseTransactionText(
+                    request.getText(),
+                    request.getDate(),
+                    getAIAccounts(),
+                    getAIProducts()));
+        } catch (ResponseStatusException exception) {
+            return ResponseEntity.status(exception.getStatusCode()).body(
+                    Map.of("message", exception.getReason()));
+        } catch (Exception exception) {
+            return ResponseEntity.badRequest().body(
+                    "Transaction text could not be parsed: " + exception.getMessage());
         }
     }
 

@@ -13,4 +13,13 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
 	List<Purchase> findDistinctByItems_Product_Id(Long productId);
 	
 	Optional<Purchase> findFirstByVoucherNumber(String voucherNumber);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select b from Purchase b where b.id = :id")
+    Optional<Purchase> findForSettlement(@org.springframework.data.repository.query.Param("id") Long id);
+
+    @org.springframework.data.jpa.repository.Query("select i from PurchaseItem i where i.product.id = :productId and i.purchase.date <= :date")
+    List<com.vpm.Accounts.Entity.PurchaseItem> findCostHistory(
+        @org.springframework.data.repository.query.Param("productId") Long productId,
+        @org.springframework.data.repository.query.Param("date") java.time.LocalDate date);
 }

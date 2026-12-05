@@ -14,6 +14,15 @@ public class GSTCalculationService {
 
     private static final int SCALE=2;
 
+    public static BigDecimal[] splitIntraStateTax(BigDecimal totalIntraStateTax) {
+        BigDecimal total = (totalIntraStateTax == null ? BigDecimal.ZERO : totalIntraStateTax)
+                .setScale(SCALE, RoundingMode.HALF_UP);
+        if (total.signum() == 0) return new BigDecimal[]{BigDecimal.ZERO.setScale(SCALE), BigDecimal.ZERO.setScale(SCALE)};
+        BigDecimal cgst = total.divide(BigDecimal.valueOf(2), SCALE, RoundingMode.HALF_UP);
+        BigDecimal sgst = total.subtract(cgst).setScale(SCALE, RoundingMode.HALF_UP);
+        return new BigDecimal[]{cgst, sgst};
+    }
+
     public GSTCalculationResponse calculate(GSTCalculationRequest request){
         validate(request);
 
@@ -48,9 +57,10 @@ public class GSTCalculationService {
                 .equalsIgnoreCase(request.getCustomerStateCode().trim());
 
         if(intraState){
-            cgst = totalTax .divide( BigDecimal.valueOf(2), SCALE, RoundingMode.HALF_UP);
-
-            sgst = totalTax.subtract(cgst);
+            BigDecimal[] split = splitIntraStateTax(totalTax);
+            cgst = split[0];
+            sgst = split[1];
+            totalTax = cgst.add(sgst);
 
         }
         else{igst = totalTax;}
@@ -63,6 +73,25 @@ public class GSTCalculationService {
                                 SCALE,
                                 RoundingMode.HALF_UP);
 
+        if (request.isTaxInclusive()) {
+            BigDecimal roundedGross = amount.setScale(SCALE, RoundingMode.HALF_UP);
+            BigDecimal residual = roundedGross.subtract(taxableAmount).subtract(totalTax).subtract(cess);
+            if (rate.signum() > 0) {
+                totalTax = totalTax.add(residual);
+                if (intraState) {
+                    BigDecimal[] split = splitIntraStateTax(totalTax);
+                    cgst = split[0];
+                    sgst = split[1];
+                    totalTax = cgst.add(sgst);
+                } else igst = totalTax;
+            } else if (cessRate.signum() > 0) cess = cess.add(residual);
+            totalTax = cgst.add(sgst).add(igst);
+        }
+        if (request.isTaxInclusive() && intraState) {
+            BigDecimal roundedGross = amount.setScale(SCALE, RoundingMode.HALF_UP);
+            taxableAmount = roundedGross.subtract(cgst).subtract(sgst).subtract(cess).setScale(SCALE, RoundingMode.HALF_UP);
+            if (taxableAmount.signum() < 0) taxableAmount = BigDecimal.ZERO.setScale(SCALE);
+        }
         BigDecimal finalTax =
                 totalTax.add(cess);
 

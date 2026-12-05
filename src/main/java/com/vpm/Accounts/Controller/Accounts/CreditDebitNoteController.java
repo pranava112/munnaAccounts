@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -62,6 +63,13 @@ public class CreditDebitNoteController {
         return ResponseEntity.status(201).body(creditNoteService.create(note));
     }
 
+    @PutMapping("/api/credit-notes/{id}")
+    public ResponseEntity<CreditDebitNote> updateCreditNote(
+            @PathVariable Long id,
+            @RequestBody CreditDebitNote note) {
+        return ResponseEntity.ok(creditNoteService.updateDraft(id, note));
+    }
+
     @GetMapping("/api/credit-notes")
     public ResponseEntity<List<CreditDebitNote>> findCreditNotes() {
         return ResponseEntity.ok(creditNoteService.findAll());
@@ -85,6 +93,13 @@ public class CreditDebitNoteController {
     @PostMapping("/api/debit-notes")
     public ResponseEntity<CreditDebitNote> createDebitNote(@RequestBody CreditDebitNote note) {
         return ResponseEntity.status(201).body(debitNoteService.create(note));
+    }
+
+    @PutMapping("/api/debit-notes/{id}")
+    public ResponseEntity<CreditDebitNote> updateDebitNote(
+            @PathVariable Long id,
+            @RequestBody CreditDebitNote note) {
+        return ResponseEntity.ok(debitNoteService.updateDraft(id, note));
     }
 
     @GetMapping("/api/debit-notes")

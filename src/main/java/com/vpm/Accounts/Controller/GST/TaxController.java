@@ -4,6 +4,7 @@ import com.vpm.Accounts.DTO.GST.*;
 import com.vpm.Accounts.Entity.CreditDebitNote;
 import com.vpm.Accounts.Entity.GST.*;
 import com.vpm.Accounts.Service.GST.TaxApiService;
+import com.vpm.Accounts.DTO.GST.TaxWithholdingReport;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,6 +46,9 @@ public class TaxController {
     public ResponseEntity<HsnSacCode> createHsnSacCode(@RequestBody HsnSacCode code) {
         return ResponseEntity.status(201).body(taxApiService.createHsnSacCode(code));
     }
+
+    @PostMapping("/quote")
+    public Object quote(@RequestBody TaxApiService.QuoteRequest request){return taxApiService.quote(request);}
 
     @PostMapping("/invoices")
     public ResponseEntity<TaxInvoice> createInvoice(@RequestBody TaxInvoice invoice) {
@@ -104,8 +108,8 @@ public class TaxController {
 
     @GetMapping("/gstr1")
     public ResponseEntity<GSTR1SummaryDTO> gstr1(
-            @RequestParam LocalDate from, @RequestParam LocalDate to) {
-        return ResponseEntity.ok(taxApiService.gstr1(from, to));
+            @RequestParam LocalDate from, @RequestParam LocalDate to, @RequestParam(required=false) Long registrationId) {
+        return ResponseEntity.ok(taxApiService.gstr1(from, to, registrationId));
     }
 
     @GetMapping("/gstr3b")
@@ -161,6 +165,17 @@ public class TaxController {
         return ResponseEntity.status(201).body(taxApiService.calculateWithholding("TDS", request));
     }
 
+    @PostMapping("/tds/transactions")
+    public ResponseEntity<TdsTransaction> createTdsTransaction(@RequestBody TaxCalculationRequest request) {
+        return ResponseEntity.status(201).body(taxApiService.calculateWithholding("TDS", request));
+    }
+
+    @PutMapping("/tds/transactions/{id}")
+    public ResponseEntity<TdsTransaction> updateTdsTransaction(
+            @PathVariable Long id, @RequestBody TaxCalculationRequest request) {
+        return ResponseEntity.ok(taxApiService.updateWithholding(id, "TDS", request));
+    }
+
     @GetMapping("/tds/transactions")
     public ResponseEntity<List<TdsTransaction>> tdsTransactions() {
         return ResponseEntity.ok(taxApiService.withholdingTransactions("TDS"));
@@ -172,14 +187,43 @@ public class TaxController {
         return ResponseEntity.ok(taxApiService.withholdingReport("TDS", from, to));
     }
 
+    @GetMapping("/tds/receivable/report")
+    public ResponseEntity<TaxWithholdingReport> tdsReceivableReport(
+            @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return ResponseEntity.ok(taxApiService.tdsWorkpaper("RECEIVABLE", from, to));
+    }
+
+    @GetMapping("/tds/payable/report")
+    public ResponseEntity<TaxWithholdingReport> tdsPayableReport(
+            @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return ResponseEntity.ok(taxApiService.tdsWorkpaper("PAYABLE", from, to));
+    }
+
     @PostMapping("/tcs/calculate")
     public ResponseEntity<TdsTransaction> calculateTcs(@RequestBody TaxCalculationRequest request) {
         return ResponseEntity.status(201).body(taxApiService.calculateWithholding("TCS", request));
     }
 
+    @PostMapping("/tcs/transactions")
+    public ResponseEntity<TdsTransaction> createTcsTransaction(@RequestBody TaxCalculationRequest request) {
+        return ResponseEntity.status(201).body(taxApiService.calculateWithholding("TCS", request));
+    }
+
+    @PutMapping("/tcs/transactions/{id}")
+    public ResponseEntity<TdsTransaction> updateTcsTransaction(
+            @PathVariable Long id, @RequestBody TaxCalculationRequest request) {
+        return ResponseEntity.ok(taxApiService.updateWithholding(id, "TCS", request));
+    }
+
     @GetMapping("/tcs/transactions")
     public ResponseEntity<List<TdsTransaction>> tcsTransactions() {
         return ResponseEntity.ok(taxApiService.withholdingTransactions("TCS"));
+    }
+
+    @GetMapping("/tcs/form-27eq")
+    public ResponseEntity<TaxWithholdingReport> form27EqWorkpaper(
+            @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return ResponseEntity.ok(taxApiService.form27EqWorkpaper(from, to));
     }
 
     @GetMapping("/periods")

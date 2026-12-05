@@ -8,6 +8,7 @@ public class AITransactionDraftDTO {
 
     private String transactionType;
     private LocalDate date;
+    private String description;
     private String counterpartyName;
     private BigDecimal invoiceTotal;
     private String confidence;
@@ -18,6 +19,8 @@ public class AITransactionDraftDTO {
     public void setTransactionType(String transactionType) { this.transactionType = transactionType; }
     public LocalDate getDate() { return date; }
     public void setDate(LocalDate date) { this.date = date; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
     public String getCounterpartyName() { return counterpartyName; }
     public void setCounterpartyName(String counterpartyName) { this.counterpartyName = counterpartyName; }
     public BigDecimal getInvoiceTotal() { return invoiceTotal; }

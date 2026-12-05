@@ -5,9 +5,20 @@ import java.time.LocalDate;
 import java.util.List;
 
 public class GSTR1SummaryDTO {
+    public record PreparationCategory(
+            String category,
+            long documents,
+            BigDecimal taxableAmount,
+            BigDecimal cgst,
+            BigDecimal sgst,
+            BigDecimal igst,
+            BigDecimal cess
+    ) {}
+
     private LocalDate fromDate;
     private LocalDate toDate;
 
+    private List<PreparationCategory> preparationSummary;
     private List<GSTR1InvoiceSummaryDTO> b2b;
     private List<GSTR1InvoiceSummaryDTO> b2cl;
     private List<GSTR1B2CSSummaryDTO> b2cs;
@@ -27,6 +38,8 @@ public class GSTR1SummaryDTO {
     public void setFromDate(LocalDate fromDate) { this.fromDate = fromDate; }
     public LocalDate getToDate() { return toDate; }
     public void setToDate(LocalDate toDate) { this.toDate = toDate; }
+    public List<PreparationCategory> getPreparationSummary() { return preparationSummary; }
+    public void setPreparationSummary(List<PreparationCategory> preparationSummary) { this.preparationSummary = preparationSummary; }
 
     public List<GSTR1InvoiceSummaryDTO> getB2b() { return b2b; }
     public void setB2b(List<GSTR1InvoiceSummaryDTO> b2b) { this.b2b = b2b; }

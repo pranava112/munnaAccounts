@@ -7,6 +7,7 @@ import java.time.LocalDate;
 
 @Entity
 @Table(name = "tax_rates")
+@jakarta.persistence.EntityListeners(com.vpm.Accounts.security.TenantEntityListener.class)
 public class TaxRate {
 
     @Id
@@ -67,4 +68,17 @@ public class TaxRate {
     public void setActive(boolean active) {
         this.active = active;
     }
+
+    @org.hibernate.annotations.TenantId @Column(name="tenant_id",updatable=false) @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long tenantId;
+    public Long getTenantId() { return tenantId; }
+    public void setTenantId(Long value) { tenantId = value; }
+    @Column(length=8)
+    private String hsnSacCode;
+    public String getHsnSacCode() { return hsnSacCode; }
+    public void setHsnSacCode(String value) { hsnSacCode = value; }
+    @Column(precision=10,scale=4)
+    private BigDecimal cessRate = BigDecimal.ZERO;
+    public BigDecimal getCessRate() { return cessRate; }
+    public void setCessRate(BigDecimal value) { cessRate = value; }
 }

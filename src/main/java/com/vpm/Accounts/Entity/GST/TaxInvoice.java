@@ -1,17 +1,29 @@
 package com.vpm.Accounts.Entity.GST;
 
 
-import jakarta.persistence.*;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.hibernate.annotations.TenantId;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.vpm.Accounts.Enum.InvoiceStatus;
 import com.vpm.Accounts.security.TenantEntityListener;
-import org.hibernate.annotations.TenantId;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
 @Table(name = "tax_invoices", uniqueConstraints = {
@@ -66,8 +78,13 @@ public class TaxInvoice {
 
     private BigDecimal grandTotal;
 
+
     @Enumerated(EnumType.STRING)
-    private InvoiceStatus status;
+    @Column(nullable = false, length = 30)
+    private InvoiceStatus status = InvoiceStatus.DRAFT;
+
+    // @Enumerated(EnumType.STRING)
+    // private InvoiceStatus status;
 
     @OneToMany(
             mappedBy = "invoice",
@@ -234,7 +251,9 @@ public class TaxInvoice {
     }
 
     public void setLines(List<TaxInvoiceLine> lines) {
-        this.lines = lines;
+        var copy = lines == null ? new ArrayList<TaxInvoiceLine>() : new ArrayList<>(lines);
+        this.lines.clear(); this.lines.addAll(copy);
+        this.lines.forEach(line -> line.setInvoice(this));
     }
 
     @JsonIgnore
@@ -245,4 +264,55 @@ public class TaxInvoice {
     public void setTenantId(Long tenantId) {
         this.tenantId = tenantId;
     }
+
+    @Column(name = "reverse_charge", nullable = false)
+private boolean reverseCharge = false;
+
+public boolean isReverseCharge() {
+    return reverseCharge;
+}
+
+public void setReverseCharge(boolean reverseCharge) {
+    this.reverseCharge = reverseCharge;
+}
+
+
+
+
+// public InvoiceStatus getStatus() {
+//     return status;
+// }
+
+// public void setStatus(InvoiceStatus status) {
+//     this.status = status;
+// }
+
+    @Column(length = 30)
+    private String supplyType = "TAXABLE";
+    public String getSupplyType() { return supplyType; }
+    public void setSupplyType(String value) { supplyType = value; }
+    @jakarta.persistence.Lob
+    private String issuerSnapshot;
+    public String getIssuerSnapshot() { return issuerSnapshot; }
+    public void setIssuerSnapshot(String value) { issuerSnapshot = value; }
+    @jakarta.persistence.Lob
+    private String partySnapshot;
+    public String getPartySnapshot() { return partySnapshot; }
+    public void setPartySnapshot(String value) { partySnapshot = value; }
+
+    @Column(length=100)
+    private String supplierDocumentNumber;
+    public String getSupplierDocumentNumber() { return supplierDocumentNumber; }
+    public void setSupplierDocumentNumber(String value) { supplierDocumentNumber = value; }
+
+    @jakarta.persistence.Version
+    @jakarta.persistence.Column(nullable=false,columnDefinition="bigint default 0")
+    private Long version = 0L;
+    public Long getVersion() { return version; }
+    public void setVersion(Long value) { version = value; }
+
+    @Column(length=2)
+    private String supplierStateCode;
+    public String getSupplierStateCode() { return supplierStateCode; }
+    public void setSupplierStateCode(String value) { supplierStateCode = value; }
 }

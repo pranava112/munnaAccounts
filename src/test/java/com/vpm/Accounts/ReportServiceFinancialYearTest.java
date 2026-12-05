@@ -84,6 +84,48 @@ class ReportServiceFinancialYearTest {
     }
 
     @Test
+    void tradingAccountSeparatesReturnsAndCalculatesNetSalesAndPurchases() {
+        FinancialYear year = new FinancialYear();
+        year.setId(48L);
+        year.setName("2026-27");
+        year.setStartDate(LocalDate.of(2026, 4, 1));
+        year.setEndDate(LocalDate.of(2027, 3, 31));
+
+        Account purchases = account("Purchases", AccountType.PURCHASES);
+        Account sales = account("Sales", AccountType.SALES);
+        Account party = account("Customer/Supplier", AccountType.ASSET);
+        Account cash = account("Cash", AccountType.ASSET);
+
+        when(financialYearRepository.findById(48L)).thenReturn(Optional.of(year));
+        when(journalEntryRepository.findAll()).thenReturn(List.of(
+                entry(LocalDate.of(2026, 6, 1),
+                        line(purchases, "100", "0"),
+                        line(sales, "0", "200"),
+                        line(cash, "100", "0")),
+                returnEntry("Purchase return - Supplier (DN-1)",
+                        line(party, "10", "0"),
+                        line(purchases, "0", "10")),
+                returnEntry("Sales return - Customer (CN-1)",
+                        line(sales, "20", "0"),
+                        line(party, "0", "20"))));
+        when(productRepository.findAll()).thenReturn(List.of());
+        when(saleRepository.findAll()).thenReturn(List.of());
+        when(purchaseRepository.findAll()).thenReturn(List.of());
+
+        TradingAccountDTO trading = reportService.getTradingAccount(48L);
+
+        assertEquals(0, new BigDecimal("100").compareTo(trading.getPurchases()));
+        assertEquals(0, new BigDecimal("10").compareTo(trading.getPurchaseReturns()));
+        assertEquals(0, new BigDecimal("90").compareTo(trading.getNetPurchases()));
+        assertEquals(0, new BigDecimal("200").compareTo(trading.getSales()));
+        assertEquals(0, new BigDecimal("20").compareTo(trading.getSalesReturns()));
+        assertEquals(0, new BigDecimal("180").compareTo(trading.getNetSales()));
+        assertEquals(0, new BigDecimal("90").compareTo(trading.getGrossProfit()));
+        assertEquals(BigDecimal.ZERO, trading.getTotalDirectIncome());
+        assertEquals(BigDecimal.ZERO, trading.getTotalDirectExpenses());
+    }
+
+    @Test
     void stockAddedAfterPriorYearDoesNotAppearInThatYearsTradingAccount() {
         FinancialYear priorYear = new FinancialYear();
         priorYear.setId(43L);
@@ -261,6 +303,12 @@ class ReportServiceFinancialYearTest {
         for (JournalEntryLine line : lines) {
             line.setJournalEntry(entry);
         }
+        return entry;
+    }
+
+    private JournalEntry returnEntry(String description, JournalEntryLine... lines) {
+        JournalEntry entry = entry(LocalDate.of(2026, 6, 1), lines);
+        entry.setDescription(description);
         return entry;
     }
 

@@ -1,32 +1,3 @@
-// package com.vpm.Accounts.Service;
-
-// import java.util.List;
-
-// import org.springframework.stereotype.Service;
-// import org.springframework.transaction.annotation.Transactional;
-
-// import com.vpm.Accounts.Entity.JournalEntryLine;
-// import com.vpm.Accounts.Repository.JournalEntryLineRepository;
-
-// @Service 
-// public class BookService {
-
-    
-//     private final JournalEntryLineRepository lineRepository;
-
-//     public BookService(JournalEntryLineRepository lineRepository){
-//         this.lineRepository = lineRepository;
-//     }
-
-//     @Transactional(readOnly = true)
-//     public List<JournalEntryLine> getCashBook(Long accountId){
-//         return lineRepository.findByAccountId(accountId);
-//     }
-
-
-// }
-
-
 
 
 package com.vpm.Accounts.Service;
